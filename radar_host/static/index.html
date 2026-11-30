@@ -41,11 +41,9 @@
         <button class="btn-stop"  id="btnStop">Stop</button>
       </div>
       <div class="rate-row">
-        <label for="selFps">Target Rate</label>
-        <select id="selFps" class="mono-select">
-          <option value="30">30 FPS</option>
-          <option value="60" selected>60 FPS</option>
-        </select>
+        <label for="slFps">Target FPS</label>
+        <input type="range" id="slFps" min="5" max="120" step="1" value="60"/>
+        <span class="fps-val" id="valFps">60</span>
       </div>
     </div>
 
@@ -98,10 +96,6 @@
 
         <span class="res-key">Source</span>
         <span class="res-val" id="resSource">—</span>
-        <span class="res-key">Local model range</span>
-        <span class="res-val" id="localRange">—</span>
-        <span class="res-key">Range confidence</span>
-        <span class="res-val" id="rangeStatus">Waiting</span>
       </div>
     </div>
 

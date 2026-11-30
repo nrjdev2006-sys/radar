@@ -91,9 +91,6 @@ class DashboardState:
         self.fpga_detection   = False
         self.fpga_source      = "—"
         self.hardware_capture = False
-        self.local_range = None
-        self.local_snr = None
-        self.local_source = "—"
 
         # LED event timestamps (unix time, 0 = never)
         self.led_times   = [0.0, 0.0, 0.0, 0.0]
@@ -101,7 +98,6 @@ class DashboardState:
         # PDW table
         self.pdw_rows    = collections.deque(maxlen=50)
         self.pdw_counter = 0
-        self._last_local_pdw = 0.0
 
         # Board connectivity
         self.board_connected = False
@@ -151,9 +147,6 @@ class DashboardState:
             "fpga_source":      self.fpga_source,
             "hardware_capture": self.hardware_capture,
             "fpga_reply":       self.fpga_reply,
-            "local_range":      self.local_range,
-            "local_snr":        self.local_snr,
-            "local_source":     self.local_source,
 
             "led_times":        list(self.led_times),
             "pdw_rows":         list(self.pdw_rows),
@@ -216,8 +209,6 @@ def _handle_fpga_reply(state: DashboardState, rtype: int, payload: bytes,
         if rtype == MsgType.DETECTION:
             state.fpga_detection = True
             state.fpga_source = "FPGA"
-            state.local_range = None
-            state.local_source = "FPGA reply"
             state.hardware_capture = bool(rdata.get("hardware_capture", False))
             es = rdata.get("echo_sample", p.echo_delay)
             state.fpga_range = round(range_from_sample(es), 3)
@@ -242,8 +233,6 @@ def _handle_fpga_reply(state: DashboardState, rtype: int, payload: bytes,
         elif rtype == MsgType.ACK:
             state.fpga_detection = False
             state.fpga_source = "noise_only"
-            state.local_range = None
-            state.local_source = "FPGA noise-only reply"
             state.fpga_range = None
             state.led_times[1] = now_wall
             state.fpga_snr = round(snr_db(sig, p), 1)
@@ -381,12 +370,15 @@ def _streaming_worker(state: DashboardState):
             with state.lock:
                 state.timeouts += expired_count
 
-        # Local detection fallback whenever board has not replied recently
+        # Clear stale FPGA readouts if board has not replied recently
         board_stale = (last_reply_mono[0] == 0.0) or ((now_mono - last_reply_mono[0]) > 1.2)
         if board_stale:
             with state.lock:
                 state.board_connected = False
-                _local_detect(state, sig, p, mag2=mag2, peak_freq_mhz=peak_freq_mhz)
+                state.fpga_range = None
+                state.fpga_snr = None
+                state.fpga_detection = False
+                state.fpga_source = "—"
 
         # Track measured FPS
         t_now = time.perf_counter()
@@ -510,6 +502,9 @@ class RadarHandler(http.server.BaseHTTPRequestHandler):
         path = parsed.path
         if path in ("/", "/index.html"):
             self._send_static("index.html")
+        elif path == "/favicon.ico":
+            self.send_response(204)
+            self.end_headers()
         elif path.startswith("/static/"):
             self._send_static(path[len("/static/"):])
         elif path == "/api/state":
@@ -676,7 +671,10 @@ class RadarHandler(http.server.BaseHTTPRequestHandler):
             with s.lock:
                 s.timeouts += 1
                 s.board_connected = False
-            _local_detect(s, sig, p, mag2=mag2, peak_freq_mhz=peak_freq_mhz)
+                s.fpga_range = None
+                s.fpga_snr = None
+                s.fpga_detection = False
+                s.fpga_source = "—"
             self._send_json({"ok": True, "reply": False})
 
     def _handle_hello(self):
