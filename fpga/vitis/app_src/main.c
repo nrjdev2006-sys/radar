@@ -3,9 +3,10 @@
 
 #include "xparameters.h"
 #include "xil_printf.h"
-#include "xtime_l.h"
+#include "xiltimer.h"
 #include "xil_exception.h"
 #include "xscugic.h"
+#include "xgpio.h"
 #include "netif/xadapter.h"
 #include "lwip/init.h"
 #include "lwip/inet.h"
@@ -42,6 +43,14 @@
 static struct netif board_netif;
 static struct udp_pcb *radar_udp;
 static radar_device_t radar;
+static XGpio rgb_led_gpio;
+static int rgb_led_gpio_ready;
+#ifdef SDT
+static XScuGic radar_gic;
+#endif
+static volatile u32_t is_noise = 1u;
+static u32_t rgb_led_on;
+static XTime rgb_led_last_toggle;
 
 typedef struct {
     u32_t detected;
@@ -58,6 +67,48 @@ static u16_t cfg_min_snr_ratio_q8 = 640u;     /* about 8 dB amplitude SNR */
 static u16_t cfg_pw_samples = 3u;
 static u16_t cfg_pri_samples = 128u;
 static u16_t cfg_echo_delay_samples = 40u;
+
+#if defined(SDT) && defined(XPAR_AXI_GPIO_RGB_BASEADDR)
+#define RGB_LED_GPIO_INIT_ID ((UINTPTR)XPAR_AXI_GPIO_RGB_BASEADDR)
+#elif defined(XPAR_AXI_GPIO_RGB_DEVICE_ID)
+#define RGB_LED_GPIO_DEVICE_ID XPAR_AXI_GPIO_RGB_DEVICE_ID
+#define RGB_LED_GPIO_INIT_ID RGB_LED_GPIO_DEVICE_ID
+#elif defined(XPAR_AXI_GPIO_RGB_0_DEVICE_ID)
+#define RGB_LED_GPIO_DEVICE_ID XPAR_AXI_GPIO_RGB_0_DEVICE_ID
+#define RGB_LED_GPIO_INIT_ID RGB_LED_GPIO_DEVICE_ID
+#endif
+
+static void rgb_led_init(void)
+{
+#ifdef RGB_LED_GPIO_INIT_ID
+    if (XGpio_Initialize(&rgb_led_gpio, RGB_LED_GPIO_INIT_ID) == XST_SUCCESS) {
+        XGpio_SetDataDirection(&rgb_led_gpio, 1u, 0u);
+        XGpio_DiscreteWrite(&rgb_led_gpio, 1u, 0u);
+        XTime_GetTime(&rgb_led_last_toggle);
+        rgb_led_gpio_ready = 1;
+    } else {
+        xil_printf("RGB status GPIO unavailable; continuing radar processing\r\n");
+    }
+#else
+    xil_printf("RGB status GPIO macro unavailable; continuing radar processing\r\n");
+#endif
+}
+
+/* Called from the foreground network loop; no delay is introduced in capture. */
+static void rgb_led_service(void)
+{
+    XTime now;
+    XTime_GetTime(&now);
+    if (!rgb_led_gpio_ready || (now - rgb_led_last_toggle) < (COUNTS_PER_SECOND / 6u))
+        return;
+
+    rgb_led_last_toggle = now;
+    rgb_led_on = !rgb_led_on;
+    if (!rgb_led_on)
+        XGpio_DiscreteWrite(&rgb_led_gpio, 1u, 0u);
+    else
+        XGpio_DiscreteWrite(&rgb_led_gpio, 1u, is_noise ? 0x1u : 0x2u);
+}
 
 static u16_t read_be16(const u8_t *p);
 
@@ -149,6 +200,18 @@ static void analyze_iq_capture(const u8_t *iq, u32_t count, radar_iq_result_t *r
 static void radar_interrupts_init(void)
 {
     Xil_ExceptionInit();
+#ifdef SDT
+    {
+        XScuGic_Config *config = XScuGic_LookupConfig(XPAR_XSCUGIC_0_BASEADDR);
+        if (config == NULL ||
+            XScuGic_CfgInitialize(&radar_gic, config, config->CpuBaseAddress) != XST_SUCCESS) {
+            xil_printf("FAIL: GIC initialization\r\n");
+            return;
+        }
+        Xil_ExceptionRegisterHandler(XIL_EXCEPTION_ID_IRQ_INT,
+            (Xil_ExceptionHandler)XScuGic_InterruptHandler, &radar_gic);
+    }
+#else
     if (XScuGic_DeviceInitialize(XPAR_SCUGIC_0_DEVICE_ID) != XST_SUCCESS) {
         xil_printf("FAIL: GIC initialization\r\n");
         return;
@@ -156,6 +219,7 @@ static void radar_interrupts_init(void)
     Xil_ExceptionRegisterHandler(XIL_EXCEPTION_ID_IRQ_INT,
         (Xil_ExceptionHandler)XScuGic_DeviceInterruptHandler,
         (void *)(UINTPTR)XPAR_SCUGIC_0_DEVICE_ID);
+#endif
     Xil_ExceptionEnableMask(XIL_EXCEPTION_IRQ);
 }
 
@@ -305,6 +369,7 @@ static void udp_receive(void *arg, struct udp_pcb *pcb, struct pbuf *p,
         (void)radar_signal_rx_packet(&radar); /* LED1: frame examined, including noise-only */
         xil_printf("IQ frame examined: seq=%u; LED1 frame marker\r\n", (unsigned)seq);
         if (result.detected) {
+            is_noise = 0u;
             reply_type = 129;
             response_len = snprintf((char *)response, sizeof(response),
                 "{\"status\":\"detection\",\"sample_count\":%u,\"peak_component\":%u,\"echo_peak_component\":%u,\"noise_median_mag2\":%u,\"threshold_component\":%u,\"sample_rate_hz\":%u,\"tx_sample\":%u,\"echo_sample\":%u,\"echo_delay_s\":%.9f,\"range_m\":%.3f,\"pulse_width_samples\":%u,\"pri_samples\":%u,\"prf_hz\":%.3f,\"duty_percent\":%.3f,\"snr_ratio_q8\":%u,\"result_source\":\"IQ threshold and SNR detection\",\"hardware_capture\":false}",
@@ -323,6 +388,7 @@ static void udp_receive(void *arg, struct udp_pcb *pcb, struct pbuf *p,
                 (unsigned)seq, (unsigned)result.echo_start,
                 (unsigned)(result.range_m * 1000.0));
         } else {
+            is_noise = 1u;
             reply_type = 128;
             response_len = snprintf((char *)response, sizeof(response),
                 "{\"status\":\"noise_only\",\"sample_count\":%u,\"peak_component\":%u,\"noise_median_mag2\":%u,\"threshold_component\":%u,\"sample_rate_hz\":%u,\"tx_sample\":0,\"pulse_width_samples\":%u,\"pri_samples\":%u,\"prf_hz\":%.3f,\"duty_percent\":%.3f,\"echo_delay_s\":0,\"range_m\":0,\"hardware_capture\":false}",
@@ -354,9 +420,9 @@ int main(void)
     err_t err;
 
     init_platform();
-    /* The lwIP PHY driver uses sleep() during link negotiation. */
-    XTime_SetTime(0);
+    /* The RGB status timer uses the non-blocking XilTimer counter. */
     radar_interrupts_init();
+    rgb_led_init();
     xil_printf("Zybo Z7-10 radar UDP bring-up\r\n");
     if (radar_attach(&radar, (volatile uint32_t *)(UINTPTR)RADAR_BASEADDR) != RADAR_OK ||
         radar_configure(&radar, RADAR_DEMO_PW_TICKS, RADAR_DEMO_PRI_TICKS) != RADAR_OK ||
@@ -383,5 +449,8 @@ int main(void)
     }
     udp_recv(radar_udp, udp_receive, NULL);
     xil_printf("UDP ready: %s:%u; LED0=TX gate, LED1=frame analyzed, LED2=signal detected, LED3=valid reply queued\r\n", RADAR_BOARD_IP, RADAR_UDP_PORT);
-    while (1) xemacif_input(&board_netif);
+    while (1) {
+        xemacif_input(&board_netif);
+        rgb_led_service();
+    }
 }

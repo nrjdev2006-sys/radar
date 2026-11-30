@@ -1,0 +1,273 @@
+#-----------------------------------------------------------
+# Vivado v2024.2 (64-bit)
+# SW Build 5239630 on Fri Nov 08 22:35:27 MST 2024
+# IP Build 5239520 on Sun Nov 10 16:12:51 MST 2024
+# SharedData Build 5239561 on Fri Nov 08 14:39:27 MST 2024
+# Start of session at: Mon Nov 30 15:00:10 2026
+# Process ID         : 35520
+# Current directory  : C:/Users/Dell/zynq-radar-sp/fpga/vivado/radar_vivado_rgb_build/radar_vivado.runs/radar_system_radar_axi_pulse_0_0_synth_1
+# Command line       : vivado.exe -log radar_system_radar_axi_pulse_0_0.vds -product Vivado -mode batch -messageDb vivado.pb -notrace -source radar_system_radar_axi_pulse_0_0.tcl
+# Log file           : C:/Users/Dell/zynq-radar-sp/fpga/vivado/radar_vivado_rgb_build/radar_vivado.runs/radar_system_radar_axi_pulse_0_0_synth_1/radar_system_radar_axi_pulse_0_0.vds
+# Journal file       : C:/Users/Dell/zynq-radar-sp/fpga/vivado/radar_vivado_rgb_build/radar_vivado.runs/radar_system_radar_axi_pulse_0_0_synth_1\vivado.jou
+# Running On         : DESKTOP-FKE42VV
+# Platform           : Windows Server 2016 or Windows 10
+# Operating System   : 26200
+# Processor Detail   : 12th Gen Intel(R) Core(TM) i7-12700
+# CPU Frequency      : 2112 MHz
+# CPU Physical cores : 12
+# CPU Logical cores  : 20
+# Host memory        : 16853 MB
+# Swap memory        : 5375 MB
+# Total Virtual      : 22229 MB
+# Available Virtual  : 2492 MB
+#-----------------------------------------------------------
+source radar_system_radar_axi_pulse_0_0.tcl -notrace
+create_project: Time (s): cpu = 00:00:06 ; elapsed = 00:00:07 . Memory (MB): peak = 426.777 ; gain = 124.535
+INFO: [IP_Flow 19-234] Refreshing IP repositories
+INFO: [IP_Flow 19-1700] Loaded user IP repository 'c:/Users/Dell/zynq-radar-sp/fpga/vivado/radar_vivado_rgb_build/ip_repo'.
+INFO: [IP_Flow 19-2313] Loaded Vivado IP repository 'D:/Vivado/2024.2/data/ip'.
+WARNING: [IP_Flow 19-4995] The host OS only allows 260 characters in a normal path. The IP cache path is more than 80 characters. If you experience issues with IP caching, please consider changing the IP cache to a location with a shorter path. Alternately consider using the OS subst command to map part of the path to a drive letter. 
+Current IP cache path is c:/Users/Dell/zynq-radar-sp/fpga/vivado/radar_vivado_rgb_build/radar_vivado.cache/ip 
+INFO: [IP_Flow 19-6924] IPCACHE: Running cache check for IP inst: radar_system_radar_axi_pulse_0_0
+Command: synth_design -top radar_system_radar_axi_pulse_0_0 -part xc7z010clg400-1 -incremental_mode off -mode out_of_context
+Starting synth_design
+Attempting to get a license for feature 'Synthesis' and/or device 'xc7z010'
+INFO: [Common 17-349] Got license for feature 'Synthesis' and/or device 'xc7z010'
+INFO: [Device 21-403] Loading part xc7z010clg400-1
+INFO: [Synth 8-7079] Multithreading enabled for synth_design using a maximum of 2 processes.
+INFO: [Synth 8-7078] Launching helper process for spawning children vivado processes
+INFO: [Synth 8-7075] Helper process launched with PID 30024
+---------------------------------------------------------------------------------
+Starting RTL Elaboration : Time (s): cpu = 00:00:06 ; elapsed = 00:00:07 . Memory (MB): peak = 1115.648 ; gain = 467.961
+---------------------------------------------------------------------------------
+INFO: [Synth 8-6157] synthesizing module 'radar_system_radar_axi_pulse_0_0' [c:/Users/Dell/zynq-radar-sp/fpga/vivado/radar_vivado_rgb_build/radar_vivado.gen/sources_1/bd/radar_system/ip/radar_system_radar_axi_pulse_0_0/synth/radar_system_radar_axi_pulse_0_0.v:53]
+INFO: [Synth 8-6157] synthesizing module 'radar_axi_pulse' [c:/Users/Dell/zynq-radar-sp/fpga/vivado/radar_vivado_rgb_build/radar_vivado.gen/sources_1/bd/radar_system/ipshared/a296/src/radar_axi_pulse.v:5]
+INFO: [Synth 8-6157] synthesizing module 'radar_event_led' [c:/Users/Dell/zynq-radar-sp/fpga/vivado/radar_vivado_rgb_build/radar_vivado.gen/sources_1/bd/radar_system/ipshared/a296/src/radar_axi_pulse.v:233]
+INFO: [Synth 8-6155] done synthesizing module 'radar_event_led' (0#1) [c:/Users/Dell/zynq-radar-sp/fpga/vivado/radar_vivado_rgb_build/radar_vivado.gen/sources_1/bd/radar_system/ipshared/a296/src/radar_axi_pulse.v:233]
+INFO: [Synth 8-6157] synthesizing module 'radar_pulse_timing' [c:/Users/Dell/zynq-radar-sp/fpga/vivado/radar_vivado_rgb_build/radar_vivado.gen/sources_1/bd/radar_system/ipshared/a296/src/radar_pulse_timing.v:5]
+INFO: [Synth 8-6155] done synthesizing module 'radar_pulse_timing' (0#1) [c:/Users/Dell/zynq-radar-sp/fpga/vivado/radar_vivado_rgb_build/radar_vivado.gen/sources_1/bd/radar_system/ipshared/a296/src/radar_pulse_timing.v:5]
+INFO: [Synth 8-6155] done synthesizing module 'radar_axi_pulse' (0#1) [c:/Users/Dell/zynq-radar-sp/fpga/vivado/radar_vivado_rgb_build/radar_vivado.gen/sources_1/bd/radar_system/ipshared/a296/src/radar_axi_pulse.v:5]
+INFO: [Synth 8-6155] done synthesizing module 'radar_system_radar_axi_pulse_0_0' (0#1) [c:/Users/Dell/zynq-radar-sp/fpga/vivado/radar_vivado_rgb_build/radar_vivado.gen/sources_1/bd/radar_system/ip/radar_system_radar_axi_pulse_0_0/synth/radar_system_radar_axi_pulse_0_0.v:53]
+---------------------------------------------------------------------------------
+Finished RTL Elaboration : Time (s): cpu = 00:00:08 ; elapsed = 00:00:09 . Memory (MB): peak = 1227.848 ; gain = 580.160
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Handling Custom Attributes
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Handling Custom Attributes : Time (s): cpu = 00:00:08 ; elapsed = 00:00:09 . Memory (MB): peak = 1227.848 ; gain = 580.160
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished RTL Optimization Phase 1 : Time (s): cpu = 00:00:08 ; elapsed = 00:00:09 . Memory (MB): peak = 1227.848 ; gain = 580.160
+---------------------------------------------------------------------------------
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.016 . Memory (MB): peak = 1227.848 ; gain = 0.000
+INFO: [Project 1-570] Preparing netlist for logic optimization
+
+Processing XDC Constraints
+Initializing timing engine
+Parsing XDC File [c:/Users/Dell/zynq-radar-sp/fpga/vivado/radar_vivado_rgb_build/radar_vivado.gen/sources_1/bd/radar_system/ip/radar_system_radar_axi_pulse_0_0/src/zybo_z7_10.xdc] for cell 'inst'
+WARNING: [Vivado 12-584] No ports matched 'rgb_led[0]'. [c:/Users/Dell/zynq-radar-sp/fpga/vivado/radar_vivado_rgb_build/radar_vivado.gen/sources_1/bd/radar_system/ip/radar_system_radar_axi_pulse_0_0/src/zybo_z7_10.xdc:18]
+CRITICAL WARNING: [Common 17-55] 'set_property' expects at least one object. [c:/Users/Dell/zynq-radar-sp/fpga/vivado/radar_vivado_rgb_build/radar_vivado.gen/sources_1/bd/radar_system/ip/radar_system_radar_axi_pulse_0_0/src/zybo_z7_10.xdc:18]
+Resolution: If [get_<value>] was used to populate the object, check to make sure this command returns at least one valid object.
+WARNING: [Vivado 12-584] No ports matched 'rgb_led[1]'. [c:/Users/Dell/zynq-radar-sp/fpga/vivado/radar_vivado_rgb_build/radar_vivado.gen/sources_1/bd/radar_system/ip/radar_system_radar_axi_pulse_0_0/src/zybo_z7_10.xdc:19]
+CRITICAL WARNING: [Common 17-55] 'set_property' expects at least one object. [c:/Users/Dell/zynq-radar-sp/fpga/vivado/radar_vivado_rgb_build/radar_vivado.gen/sources_1/bd/radar_system/ip/radar_system_radar_axi_pulse_0_0/src/zybo_z7_10.xdc:19]
+Resolution: If [get_<value>] was used to populate the object, check to make sure this command returns at least one valid object.
+WARNING: [Vivado 12-584] No ports matched 'rgb_led[2]'. [c:/Users/Dell/zynq-radar-sp/fpga/vivado/radar_vivado_rgb_build/radar_vivado.gen/sources_1/bd/radar_system/ip/radar_system_radar_axi_pulse_0_0/src/zybo_z7_10.xdc:20]
+CRITICAL WARNING: [Common 17-55] 'set_property' expects at least one object. [c:/Users/Dell/zynq-radar-sp/fpga/vivado/radar_vivado_rgb_build/radar_vivado.gen/sources_1/bd/radar_system/ip/radar_system_radar_axi_pulse_0_0/src/zybo_z7_10.xdc:20]
+Resolution: If [get_<value>] was used to populate the object, check to make sure this command returns at least one valid object.
+Finished Parsing XDC File [c:/Users/Dell/zynq-radar-sp/fpga/vivado/radar_vivado_rgb_build/radar_vivado.gen/sources_1/bd/radar_system/ip/radar_system_radar_axi_pulse_0_0/src/zybo_z7_10.xdc] for cell 'inst'
+INFO: [Project 1-236] Implementation specific constraints were found while reading constraint file [c:/Users/Dell/zynq-radar-sp/fpga/vivado/radar_vivado_rgb_build/radar_vivado.gen/sources_1/bd/radar_system/ip/radar_system_radar_axi_pulse_0_0/src/zybo_z7_10.xdc]. These constraints will be ignored for synthesis but will be used in implementation. Impacted constraints are listed in the file [.Xil/radar_system_radar_axi_pulse_0_0_propImpl.xdc].
+Resolution: To avoid this warning, move constraints listed in [.Xil/radar_system_radar_axi_pulse_0_0_propImpl.xdc] to another XDC file and exclude this new file from synthesis with the used_in_synthesis property (File Properties dialog in GUI) and re-run elaboration/synthesis.
+Parsing XDC File [C:/Users/Dell/zynq-radar-sp/fpga/vivado/radar_vivado_rgb_build/radar_vivado.runs/radar_system_radar_axi_pulse_0_0_synth_1/dont_touch.xdc]
+Finished Parsing XDC File [C:/Users/Dell/zynq-radar-sp/fpga/vivado/radar_vivado_rgb_build/radar_vivado.runs/radar_system_radar_axi_pulse_0_0_synth_1/dont_touch.xdc]
+Completed Processing XDC Constraints
+
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00 . Memory (MB): peak = 1314.645 ; gain = 0.000
+INFO: [Project 1-111] Unisim Transformation Summary:
+No Unisim elements were transformed.
+
+Constraint Validation Runtime : Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.034 . Memory (MB): peak = 1315.078 ; gain = 0.434
+INFO: [Designutils 20-5008] Incremental synthesis strategy off
+---------------------------------------------------------------------------------
+Finished Constraint Validation : Time (s): cpu = 00:00:17 ; elapsed = 00:00:19 . Memory (MB): peak = 1315.078 ; gain = 667.391
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Loading Part and Timing Information
+---------------------------------------------------------------------------------
+Loading part: xc7z010clg400-1
+---------------------------------------------------------------------------------
+Finished Loading Part and Timing Information : Time (s): cpu = 00:00:17 ; elapsed = 00:00:19 . Memory (MB): peak = 1315.078 ; gain = 667.391
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Applying 'set_property' XDC Constraints
+---------------------------------------------------------------------------------
+Applied set_property KEEP_HIERARCHY = SOFT for inst. (constraint file  C:/Users/Dell/zynq-radar-sp/fpga/vivado/radar_vivado_rgb_build/radar_vivado.runs/radar_system_radar_axi_pulse_0_0_synth_1/dont_touch.xdc, line 9).
+---------------------------------------------------------------------------------
+Finished applying 'set_property' XDC Constraints : Time (s): cpu = 00:00:17 ; elapsed = 00:00:19 . Memory (MB): peak = 1315.078 ; gain = 667.391
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished RTL Optimization Phase 2 : Time (s): cpu = 00:00:17 ; elapsed = 00:00:20 . Memory (MB): peak = 1315.078 ; gain = 667.391
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start RTL Component Statistics 
+---------------------------------------------------------------------------------
+Detailed RTL Component Info : 
++---Adders : 
+	   2 Input   32 Bit       Adders := 2     
+	   2 Input   26 Bit       Adders := 3     
+	   2 Input    8 Bit       Adders := 3     
++---Registers : 
+	               32 Bit    Registers := 6     
+	               26 Bit    Registers := 3     
+	                8 Bit    Registers := 3     
+	                6 Bit    Registers := 1     
+	                4 Bit    Registers := 1     
+	                1 Bit    Registers := 18    
++---Muxes : 
+	   2 Input   32 Bit        Muxes := 8     
+	   6 Input   32 Bit        Muxes := 2     
+	   2 Input   26 Bit        Muxes := 3     
+	   2 Input    8 Bit        Muxes := 6     
+	   3 Input    8 Bit        Muxes := 3     
+	   2 Input    6 Bit        Muxes := 1     
+	   2 Input    4 Bit        Muxes := 1     
+	   2 Input    1 Bit        Muxes := 52    
+	   5 Input    1 Bit        Muxes := 1     
+	   6 Input    1 Bit        Muxes := 2     
+---------------------------------------------------------------------------------
+Finished RTL Component Statistics 
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Part Resource Summary
+---------------------------------------------------------------------------------
+Part Resources:
+DSPs: 80 (col length:40)
+BRAMs: 120 (col length: RAMB18 40 RAMB36 20)
+---------------------------------------------------------------------------------
+Finished Part Resource Summary
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Cross Boundary and Area Optimization
+---------------------------------------------------------------------------------
+WARNING: [Synth 8-7080] Parallel synthesis criteria is not met
+---------------------------------------------------------------------------------
+Finished Cross Boundary and Area Optimization : Time (s): cpu = 00:00:22 ; elapsed = 00:00:24 . Memory (MB): peak = 1315.078 ; gain = 667.391
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Applying XDC Timing Constraints
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Applying XDC Timing Constraints : Time (s): cpu = 00:00:29 ; elapsed = 00:00:33 . Memory (MB): peak = 1418.508 ; gain = 770.820
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Timing Optimization
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Timing Optimization : Time (s): cpu = 00:00:30 ; elapsed = 00:00:33 . Memory (MB): peak = 1419.102 ; gain = 771.414
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Technology Mapping
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Technology Mapping : Time (s): cpu = 00:00:30 ; elapsed = 00:00:33 . Memory (MB): peak = 1438.184 ; gain = 790.496
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start IO Insertion
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Flattening Before IO Insertion
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Flattening Before IO Insertion
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Final Netlist Cleanup
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Final Netlist Cleanup
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished IO Insertion : Time (s): cpu = 00:00:34 ; elapsed = 00:00:38 . Memory (MB): peak = 1644.480 ; gain = 996.793
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Renaming Generated Instances
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Renaming Generated Instances : Time (s): cpu = 00:00:34 ; elapsed = 00:00:38 . Memory (MB): peak = 1644.480 ; gain = 996.793
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Rebuilding User Hierarchy
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Rebuilding User Hierarchy : Time (s): cpu = 00:00:34 ; elapsed = 00:00:38 . Memory (MB): peak = 1644.480 ; gain = 996.793
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Renaming Generated Ports
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Renaming Generated Ports : Time (s): cpu = 00:00:34 ; elapsed = 00:00:38 . Memory (MB): peak = 1644.480 ; gain = 996.793
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Handling Custom Attributes
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Handling Custom Attributes : Time (s): cpu = 00:00:34 ; elapsed = 00:00:38 . Memory (MB): peak = 1644.480 ; gain = 996.793
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Renaming Generated Nets
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Renaming Generated Nets : Time (s): cpu = 00:00:34 ; elapsed = 00:00:38 . Memory (MB): peak = 1644.480 ; gain = 996.793
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Writing Synthesis Report
+---------------------------------------------------------------------------------
+
+Report BlackBoxes: 
++-+--------------+----------+
+| |BlackBox name |Instances |
++-+--------------+----------+
++-+--------------+----------+
+
+Report Cell Usage: 
++------+-------+------+
+|      |Cell   |Count |
++------+-------+------+
+|1     |CARRY4 |    72|
+|2     |LUT1   |    67|
+|3     |LUT2   |    92|
+|4     |LUT3   |    50|
+|5     |LUT4   |    92|
+|6     |LUT5   |    40|
+|7     |LUT6   |    80|
+|8     |FDRE   |   418|
++------+-------+------+
+---------------------------------------------------------------------------------
+Finished Writing Synthesis Report : Time (s): cpu = 00:00:34 ; elapsed = 00:00:38 . Memory (MB): peak = 1644.480 ; gain = 996.793
+---------------------------------------------------------------------------------
+Synthesis finished with 0 errors, 0 critical warnings and 1 warnings.
+Synthesis Optimization Runtime : Time (s): cpu = 00:00:24 ; elapsed = 00:00:36 . Memory (MB): peak = 1644.480 ; gain = 909.562
+Synthesis Optimization Complete : Time (s): cpu = 00:00:34 ; elapsed = 00:00:38 . Memory (MB): peak = 1644.480 ; gain = 996.793
+INFO: [Project 1-571] Translating synthesized netlist
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.013 . Memory (MB): peak = 1644.480 ; gain = 0.000
+INFO: [Netlist 29-17] Analyzing 72 Unisim elements for replacement
+INFO: [Netlist 29-28] Unisim Transformation completed in 0 CPU seconds
+INFO: [Project 1-570] Preparing netlist for logic optimization
+INFO: [Opt 31-138] Pushed 0 inverter(s) to 0 load pin(s).
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00 . Memory (MB): peak = 1644.480 ; gain = 0.000
+INFO: [Project 1-111] Unisim Transformation Summary:
+No Unisim elements were transformed.
+
+Synth Design complete | Checksum: 11f47236
+INFO: [Common 17-83] Releasing license: Synthesis
+28 Infos, 5 Warnings, 3 Critical Warnings and 0 Errors encountered.
+synth_design completed successfully
+synth_design: Time (s): cpu = 00:00:39 ; elapsed = 00:00:52 . Memory (MB): peak = 1644.480 ; gain = 1201.172
+Write ShapeDB Complete: Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.005 . Memory (MB): peak = 1644.480 ; gain = 0.000
+INFO: [Common 17-1381] The checkpoint 'C:/Users/Dell/zynq-radar-sp/fpga/vivado/radar_vivado_rgb_build/radar_vivado.runs/radar_system_radar_axi_pulse_0_0_synth_1/radar_system_radar_axi_pulse_0_0.dcp' has been generated.
+INFO: [runtcl-6] Synthesis results are not added to the cache due to CRITICAL_WARNING
+INFO: [Coretcl 2-1174] Renamed 5 cell refs.
+Write ShapeDB Complete: Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.004 . Memory (MB): peak = 1644.480 ; gain = 0.000
+INFO: [Common 17-1381] The checkpoint 'C:/Users/Dell/zynq-radar-sp/fpga/vivado/radar_vivado_rgb_build/radar_vivado.runs/radar_system_radar_axi_pulse_0_0_synth_1/radar_system_radar_axi_pulse_0_0.dcp' has been generated.
+INFO: [Vivado 12-24828] Executing command : report_utilization -file radar_system_radar_axi_pulse_0_0_utilization_synth.rpt -pb radar_system_radar_axi_pulse_0_0_utilization_synth.pb
+INFO: [Common 17-206] Exiting Vivado at Mon Nov 30 15:01:12 2026...

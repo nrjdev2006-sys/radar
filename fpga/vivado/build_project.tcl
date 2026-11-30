@@ -83,9 +83,18 @@ set rx_packet_led_port [create_bd_port -dir O rx_packet_led]
 connect_bd_net [get_bd_pins radar_axi_pulse_0/rx_packet_led] $rx_packet_led_port
 set reply_queued_led_port [create_bd_port -dir O reply_queued_led]
 connect_bd_net [get_bd_pins radar_axi_pulse_0/reply_queued_led] $reply_queued_led_port
+
+# PS-controlled Zybo Z7-10 RGB LED (LD6), driven by the Vitis IQ classifier.
+set rgb_gpio [create_bd_cell -type ip -vlnv xilinx.com:ip:axi_gpio:2.0 axi_gpio_rgb]
+set_property -dict [list CONFIG.C_GPIO_WIDTH {3} CONFIG.C_ALL_OUTPUTS {1}] $rgb_gpio
+set rgb_port [create_bd_port -dir O -from 2 -to 0 rgb_led]
+connect_bd_net [get_bd_pins axi_gpio_rgb/gpio_io_o] $rgb_port
 apply_bd_automation -rule xilinx.com:bd_rule:axi4 \
     -config [list Master "/processing_system7_0/M_AXI_GP0" Clk "Auto"] \
     [get_bd_intf_pins radar_axi_pulse_0/S_AXI]
+apply_bd_automation -rule xilinx.com:bd_rule:axi4 \
+    -config [list Master "/processing_system7_0/M_AXI_GP0" Clk "Auto"] \
+    [get_bd_intf_pins axi_gpio_rgb/S_AXI]
 assign_bd_address
 validate_bd_design
 save_bd_design
