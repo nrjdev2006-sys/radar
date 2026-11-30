@@ -82,7 +82,7 @@ html, body {
 
 .side-tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 3px;
   background: var(--bg);
   border: 1px solid var(--border);
@@ -169,12 +169,22 @@ html, body {
 .btn-stop:hover { color: var(--text); border-color: #4b5563; }
 
 .rate-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto 1fr 28px;
   align-items: center;
-  justify-content: space-between;
+  gap: 8px;
   margin-top: 8px;
   font-size: 11px;
   color: var(--text2);
+}
+
+.fps-val {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+  text-align: right;
 }
 
 .mono-select {

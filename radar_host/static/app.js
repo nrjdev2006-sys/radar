@@ -11,34 +11,79 @@ const LED_FLASH   = 180;
 const savedTheme = localStorage.getItem("radar-theme") || "dark";
 document.documentElement.dataset.theme = savedTheme;
 const themeToggle = document.getElementById("themeToggle");
-const plotCanvasColors = { bg: "#090b0d", grid: "#1a1f26", border: "#2b323b", label: "#6b7280", crosshair: "rgba(229,231,235,0.28)", zero: "#2b323b", radar: "#7c8794", redText: "#b91c1c" };
+
+const plotCanvasColors = {
+  bg: "#090b0d",
+  grid: "#1a1f26",
+  border: "#2b323b",
+  label: "#6b7280",
+  crosshair: "rgba(229,231,235,0.28)",
+  zero: "#2b323b",
+  radar: "#7c8794",
+  redText: "#b91c1c",
+};
+
 function updatePlotColors() {
   const light = document.documentElement.dataset.theme === "light";
-  Object.assign(plotCanvasColors, light
-    ? { bg: "#ffffff", grid: "#dce3eb", border: "#aeb9c6", label: "#526174", crosshair: "rgba(30,41,59,0.38)", zero: "#9aa6b4", radar: "#68778a", redText: "#b91c1c" }
-    : { bg: "#090b0d", grid: "#1a1f26", border: "#2b323b", label: "#6b7280", crosshair: "rgba(229,231,235,0.28)", zero: "#2b323b", radar: "#7c8794", redText: "#b91c1c" });
+  Object.assign(
+    plotCanvasColors,
+    light
+      ? {
+          bg: "#ffffff",
+          grid: "#dce3eb",
+          border: "#aeb9c6",
+          label: "#526174",
+          crosshair: "rgba(30,41,59,0.38)",
+          zero: "#9aa6b4",
+          radar: "#68778a",
+          redText: "#b91c1c",
+        }
+      : {
+          bg: "#090b0d",
+          grid: "#1a1f26",
+          border: "#2b323b",
+          label: "#6b7280",
+          crosshair: "rgba(229,231,235,0.28)",
+          zero: "#2b323b",
+          radar: "#7c8794",
+          redText: "#b91c1c",
+        }
+  );
 }
+
+let booted = false;
+
 function updateThemeButton() {
   const light = document.documentElement.dataset.theme === "light";
-  themeToggle.textContent = light ? "☾" : "☀";
-  themeToggle.title = light ? "Switch to dark mode" : "Switch to light mode";
-  themeToggle.setAttribute("aria-label", themeToggle.title);
+  if (themeToggle) {
+    themeToggle.textContent = light ? "☾" : "☀";
+    themeToggle.title = light ? "Switch to dark mode" : "Switch to light mode";
+    themeToggle.setAttribute("aria-label", themeToggle.title);
+  }
   updatePlotColors();
-  if (typeof renderAllPlots === "function") { resizeAllCanvases(); renderAllPlots(); }
+  if (booted) {
+    resizeAllCanvases();
+    renderAllPlots();
+  }
 }
+
 updateThemeButton();
-themeToggle.addEventListener("click", () => {
-  document.documentElement.dataset.theme = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+themeToggle?.addEventListener("click", () => {
+  document.documentElement.dataset.theme =
+    document.documentElement.dataset.theme === "light" ? "dark" : "light";
   localStorage.setItem("radar-theme", document.documentElement.dataset.theme);
   updateThemeButton();
 });
+
 const plotResizeObserver = new ResizeObserver(() => {
   resizeAllCanvases();
   // A resize often means the browser has just made a previously hidden panel
   // visible. Redraw after its new canvas dimensions have been applied.
   requestAnimationFrame(() => renderAllPlots());
 });
-window.addEventListener("DOMContentLoaded", () => document.querySelectorAll(".canvas-wrap").forEach(el => plotResizeObserver.observe(el)));
+window.addEventListener("DOMContentLoaded", () =>
+  document.querySelectorAll(".canvas-wrap").forEach(el => plotResizeObserver.observe(el))
+);
 
 // ── State ────────────────────────────────────────────────────
 let appState = {
@@ -65,7 +110,6 @@ let appState = {
   seq_no: 0,
   rtt_avg_ms: 0,
   fpga_range: null,
-  local_range: null,
   fpga_snr: null,
   fpga_detection: false,
   fpga_source: "—",
@@ -83,6 +127,7 @@ const logLines   = [];
 
 // Measured frontend render FPS
 const renderTimes = [];
+
 // ── Logging ──────────────────────────────────────────────────
 function addLog(msg, level = "info") {
   const now = new Date();
@@ -108,10 +153,10 @@ function escHtml(s) {
 }
 
 // ── Tab switching ────────────────────────────────────────────
-document.querySelectorAll(".nav-btn").forEach(btn => {
+document.querySelectorAll(".nav-btn[data-tab]").forEach(btn => {
   btn.addEventListener("click", () => {
     const tab = btn.dataset.tab;
-    document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".nav-btn[data-tab]").forEach(b => b.classList.remove("active"));
     document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
     btn.classList.add("active");
     document.getElementById(`tab-${tab}`).classList.add("active");
@@ -122,14 +167,16 @@ document.querySelectorAll(".nav-btn").forEach(btn => {
   });
 });
 
-const plotView = document.getElementById("plotView");
+const plotView  = document.getElementById("plotView");
 const plotsGrid = document.querySelector(".plots-grid");
-plotView.addEventListener("change", () => {
+if (plotView && plotsGrid) {
+  plotView.addEventListener("change", () => {
+    plotsGrid.dataset.view = plotView.value;
+    resizeAllCanvases();
+    needsRedraw = true;
+  });
   plotsGrid.dataset.view = plotView.value;
-  resizeAllCanvases();
-  needsRedraw = true;
-});
-plotsGrid.dataset.view = plotView.value;
+}
 
 // ══════════════════════════════════════════════════════════
 //  HIGH-FPS CANVAS CHART ENGINE
@@ -181,8 +228,8 @@ const hoverState = {
   plotSpectrum:  null,
   plotWaveform:  null,
   plotThreshold: null,
-  plotRange: null,
-  plotRadar: null,
+  plotRange:     null,
+  plotRadar:     null,
 };
 
 function setupCanvas(id) {
@@ -209,7 +256,6 @@ function resizeAllCanvases() {
 
 window.addEventListener("resize", resizeAllCanvases);
 
-// Attach hover listeners for crisp interactive readouts
 ["plotWaterfall", "plotSpectrum", "plotWaveform", "plotThreshold", "plotRange", "plotRadar"].forEach(id => {
   const el = document.getElementById(id);
   if (!el) return;
@@ -242,11 +288,9 @@ function drawGrid(ctx, pad, pw, ph, xTicks, yTicks, xLabelFn, yLabelFn) {
   }
   ctx.stroke();
 
-  // Frame border
   ctx.strokeStyle = plotCanvasColors.border;
   ctx.strokeRect(pad.l + 0.5, pad.t + 0.5, pw - 1, ph - 1);
 
-  // Tick labels
   ctx.fillStyle = plotCanvasColors.label;
   ctx.font = "10px 'SF Mono', Menlo, Consolas, monospace";
   ctx.textAlign = "center";
@@ -291,12 +335,10 @@ function renderWaterfall() {
   ctx.fillStyle = plotCanvasColors.bg;
   ctx.fillRect(0, 0, w, h);
 
-  // Fill offscreen bitmap (newest row at bottom or top; newest at top matches reversed axis)
   const wf = appState.waterfall;
   const rows = wf.length;
   const data = wfImgData.data;
   for (let r = 0; r < WF_DEPTH; r++) {
-    // Newest row at top (y = 0)
     const srcRow = wf[rows - 1 - r];
     const rowOff = r * NUM_SAMPLES * 4;
     if (!srcRow) {
@@ -322,15 +364,17 @@ function renderWaterfall() {
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(wfOffscreen, pad.l, pad.t, pw, ph);
 
-  // Axes & grid overlay
   const xTicks = [0, 0.25, 0.5, 0.75, 1.0];
   const yTicks = [0, 0.25, 0.5, 0.75, 1.0];
-  ctx.strokeStyle = document.documentElement.dataset.theme === "light" ? "rgba(30,41,59,0.14)" : "rgba(255,255,255,0.08)";
+  ctx.strokeStyle = document.documentElement.dataset.theme === "light"
+    ? "rgba(30,41,59,0.14)"
+    : "rgba(255,255,255,0.08)";
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (const f of xTicks) {
     const x = Math.round(pad.l + f * pw) + 0.5;
-    ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + ph);
+    ctx.moveTo(x, pad.t);
+    ctx.lineTo(x, pad.t + ph);
   }
   ctx.stroke();
 
@@ -350,7 +394,6 @@ function renderWaterfall() {
     ctx.fillText(String(Math.round(f * WF_DEPTH)), pad.l - 5, pad.t + f * ph);
   }
 
-  // Colorbar on right
   const cbX = pad.l + pw + 10;
   const cbW = 8;
   for (let y = 0; y < ph; y++) {
@@ -367,7 +410,6 @@ function renderWaterfall() {
   ctx.fillText("-30", cbX + cbW + 4, pad.t + ph / 2);
   ctx.fillText("-60", cbX + cbW + 4, pad.t + ph - 4);
 
-  // Hover
   const hv = hoverState.plotWaterfall;
   const ro = document.getElementById("wfReadout");
   if (hv && hv.x >= pad.l && hv.x <= pad.l + pw && hv.y >= pad.t && hv.y <= pad.t + ph) {
@@ -392,7 +434,9 @@ function renderSpectrum() {
   const ph = h - pad.t - pad.b;
 
   ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = plotCanvasColors.bg; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = plotCanvasColors.bg;
+  ctx.fillRect(0, 0, w, h);
+
   const yMin = -70, yMax = 10;
   drawGrid(
     ctx, pad, pw, ph,
@@ -426,7 +470,6 @@ function renderSpectrum() {
   ctx.lineWidth = 1.4;
   ctx.stroke();
 
-  // Fill to bottom
   ctx.lineTo(pad.l + pw, pad.t + ph);
   ctx.lineTo(pad.l, pad.t + ph);
   ctx.closePath();
@@ -457,7 +500,8 @@ function renderWaveform() {
   const ph = h - pad.t - pad.b;
 
   ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = plotCanvasColors.bg; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = plotCanvasColors.bg;
+  ctx.fillRect(0, 0, w, h);
 
   const yMin = -1.25, yMax = 1.25;
   drawGrid(
@@ -468,7 +512,6 @@ function renderWaveform() {
     f => (yMax - f * (yMax - yMin)).toFixed(1)
   );
 
-  // Zero reference line
   const zeroY = Math.round(pad.t + 0.5 * ph) + 0.5;
   ctx.strokeStyle = plotCanvasColors.zero;
   ctx.beginPath();
@@ -525,7 +568,8 @@ function renderThreshold() {
   const ph = h - pad.t - pad.b;
 
   ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = plotCanvasColors.bg; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = plotCanvasColors.bg;
+  ctx.fillRect(0, 0, w, h);
 
   const mag2 = appState.mag2_data;
   const thrAmp = parseFloat((appState.params && appState.params.threshold) ?? 0.12);
@@ -552,7 +596,6 @@ function renderThreshold() {
   ctx.rect(pad.l, pad.t, pw, ph);
   ctx.clip();
 
-  // Detected span shading (where mag2 > thr)
   ctx.fillStyle = "rgba(34, 197, 94, 0.22)";
   const stepW = pw / (NUM_SAMPLES - 1);
   for (let i = 0; i < mag2.length; i++) {
@@ -563,7 +606,6 @@ function renderThreshold() {
     }
   }
 
-  // |IQ|^2 curve + subtle fill
   ctx.beginPath();
   for (let i = 0; i < mag2.length; i++) {
     const x = pad.l + i * stepW;
@@ -581,7 +623,6 @@ function renderThreshold() {
   ctx.fillStyle = "rgba(56, 189, 248, 0.12)";
   ctx.fill();
 
-  // Threshold dashed line
   const thrY = pad.t + ((yMax - Math.min(yMax, thr)) / yMax) * ph;
   ctx.strokeStyle = "#ef4444";
   ctx.setLineDash([5, 4]);
@@ -605,42 +646,126 @@ function renderThreshold() {
   ctx.restore();
 }
 
-// Synthetic monostatic range profile derived from the generated magnitude² samples.
+// 5. Synthetic monostatic range profile derived from the generated magnitude² samples.
 function renderRangeProfile() {
   const c = canvases.plotRange || setupCanvas("plotRange");
   if (!c) return;
   const { ctx, w, h } = c;
-  const pad = { t: 10, b: 24, l: 48, r: 12 }, pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+  const pad = { t: 10, b: 24, l: 48, r: 12 };
+  const pw = w - pad.l - pad.r;
+  const ph = h - pad.t - pad.b;
+
   ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = plotCanvasColors.bg; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = plotCanvasColors.bg;
+  ctx.fillRect(0, 0, w, h);
+
   const values = appState.mag2_data || [];
   const maxV = Math.max(0.02, ...values);
-  drawGrid(ctx, pad, pw, ph, [0, .25, .5, .75, 1], [0, .5, 1], f => `${(f * (NUM_SAMPLES - 1) * 299792458 / (2 * 20e6)).toFixed(0)}m`, f => (maxV * (1-f)).toFixed(2));
+  drawGrid(
+    ctx, pad, pw, ph,
+    [0, 0.25, 0.5, 0.75, 1],
+    [0, 0.5, 1],
+    f => `${(f * (NUM_SAMPLES - 1) * 299792458 / (2 * 20e6)).toFixed(0)}m`,
+    f => (maxV * (1 - f)).toFixed(2)
+  );
   if (!values.length) return;
-  const threshold = Number(appState.params?.threshold ?? .12) ** 2;
+
+  const threshold = Number(appState.params?.threshold ?? 0.12) ** 2;
   let peak = 0;
   ctx.beginPath();
-  values.forEach((v, i) => { const x=pad.l+i*pw/Math.max(1,values.length-1), y=pad.t+ph-(Math.min(v,maxV)/maxV)*ph; if(v>values[peak])peak=i; i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
-  ctx.strokeStyle="#38bdf8"; ctx.lineWidth=1.6; ctx.stroke();
-  const thrY=pad.t+ph-(Math.min(threshold,maxV)/maxV)*ph;
-  ctx.beginPath();ctx.setLineDash([5,4]);ctx.moveTo(pad.l,thrY);ctx.lineTo(pad.l+pw,thrY);ctx.strokeStyle="#ef4444";ctx.stroke();ctx.setLineDash([]);
-  const range=peak*299792458/(2*20e6), ro=document.getElementById("rangeReadout");
-  if(ro)ro.textContent=`Peak ${peak} · ${range.toFixed(2)} m (synthetic)`;
+  values.forEach((v, i) => {
+    const x = pad.l + (i * pw) / Math.max(1, values.length - 1);
+    const y = pad.t + ph - (Math.min(v, maxV) / maxV) * ph;
+    if (v > values[peak]) peak = i;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = "#38bdf8";
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  const thrY = pad.t + ph - (Math.min(threshold, maxV) / maxV) * ph;
+  ctx.beginPath();
+  ctx.setLineDash([5, 4]);
+  ctx.moveTo(pad.l, thrY);
+  ctx.lineTo(pad.l + pw, thrY);
+  ctx.strokeStyle = "#ef4444";
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  const range = (peak * 299792458) / (2 * 20e6);
+  const ro = document.getElementById("rangeReadout");
+  if (ro) ro.textContent = `Peak ${peak} · ${range.toFixed(2)} m (synthetic)`;
 }
 
+// 6. 2D Radar-style range display
 function renderRadarPlot() {
   const c = canvases.plotRadar || setupCanvas("plotRadar");
   if (!c) return;
-  const {ctx,w,h}=c, values=appState.mag2_data||[], rmax=Math.max(30,Math.min((w-44)/2,h-36)), cx=w/2, cy=h-12;
-  ctx.clearRect(0,0,w,h); ctx.fillStyle=plotCanvasColors.bg; ctx.fillRect(0,0,w,h); ctx.save(); ctx.strokeStyle=plotCanvasColors.radar; ctx.lineWidth=1;
-  for(let n=1;n<=4;n++){ctx.beginPath();ctx.arc(cx,cy,rmax*n/4,Math.PI,2*Math.PI);ctx.stroke();}
-  for(let deg=0;deg<=180;deg+=30){const a=Math.PI+deg*Math.PI/180;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+Math.cos(a)*rmax,cy+Math.sin(a)*rmax);ctx.stroke();}
-  const maxRange=299792458*(NUM_SAMPLES-1)/(2*20e6); ctx.fillStyle=plotCanvasColors.label;ctx.font="10px monospace";ctx.textAlign="left";
-  for(let n=1;n<=4;n++)ctx.fillText(`${(maxRange*n/4).toFixed(0)} m`,cx+4,cy-rmax*n/4+11);
-  const range=appState.fpga_range??appState.local_range;
-  if(range!=null){const rr=Math.min(1,Number(range)/maxRange)*rmax,x=cx,y=cy-rr;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(x,y);ctx.strokeStyle="#ef4444";ctx.lineWidth=2;ctx.stroke();ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.fillStyle="#ef4444";ctx.fill();ctx.fillStyle=plotCanvasColors.redText;ctx.fillText(`${Number(range).toFixed(2)} m`,x+10,y-5);document.getElementById("radarReadout").textContent=`${appState.fpga_detection?"FPGA": "PC simulation"} · ${Number(range).toFixed(2)} m · bearing is illustrative`;}
-  else document.getElementById("radarReadout").textContent="No echo detected";
-  ctx.fillStyle=plotCanvasColors.label;ctx.textAlign="center";ctx.fillText("Forward axis · direction is not measured",cx,h-2);ctx.restore();
+  const { ctx, w, h } = c;
+  const rmax = Math.max(30, Math.min((w - 44) / 2, h - 36));
+  const cx = w / 2;
+  const cy = h - 12;
+
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = plotCanvasColors.bg;
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.save();
+  ctx.strokeStyle = plotCanvasColors.radar;
+  ctx.lineWidth = 1;
+  for (let n = 1; n <= 4; n++) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, (rmax * n) / 4, Math.PI, 2 * Math.PI);
+    ctx.stroke();
+  }
+  for (let deg = 0; deg <= 180; deg += 30) {
+    const a = Math.PI + (deg * Math.PI) / 180;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(a) * rmax, cy + Math.sin(a) * rmax);
+    ctx.stroke();
+  }
+
+  const maxRange = (299792458 * (NUM_SAMPLES - 1)) / (2 * 20e6);
+  ctx.fillStyle = plotCanvasColors.label;
+  ctx.font = "10px monospace";
+  ctx.textAlign = "left";
+  for (let n = 1; n <= 4; n++) {
+    ctx.fillText(`${((maxRange * n) / 4).toFixed(0)} m`, cx + 4, cy - (rmax * n) / 4 + 11);
+  }
+
+  const range = appState.fpga_range;
+  const radarReadout = document.getElementById("radarReadout");
+  if (range != null) {
+    const rr = Math.min(1, Number(range) / maxRange) * rmax;
+    const x = cx;
+    const y = cy - rr;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(x, y);
+    ctx.strokeStyle = "#ef4444";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(x, y, 7, 0, Math.PI * 2);
+    ctx.fillStyle = "#ef4444";
+    ctx.fill();
+
+    ctx.fillStyle = plotCanvasColors.redText;
+    ctx.fillText(`${Number(range).toFixed(2)} m`, x + 10, y - 5);
+    if (radarReadout) {
+      radarReadout.textContent = `FPGA · ${Number(range).toFixed(2)} m`;
+    }
+  } else if (radarReadout) {
+    radarReadout.textContent = "No echo detected";
+  }
+
+  ctx.fillStyle = plotCanvasColors.label;
+  ctx.textAlign = "center";
+  ctx.fillText("Forward axis · direction is not measured", cx, h - 2);
+  ctx.restore();
 }
 
 function renderAllPlots() {
@@ -660,7 +785,6 @@ function applyState(s, isFull = false) {
   if (isFull) {
     appState = s;
   } else {
-    // Merge lightweight frame update
     Object.assign(appState, s);
     if (!s.unchanged && s.wf_row && s.frame_id !== lastFrameId) {
       appState.waterfall.push(s.wf_row);
@@ -679,7 +803,6 @@ function applyState(s, isFull = false) {
     needsRedraw = true;
   }
 
-  // Link status
   const lDot = document.getElementById("linkDot");
   const lLbl = document.getElementById("linkLabel");
   lDot.classList.remove("on", "warn");
@@ -688,12 +811,11 @@ function applyState(s, isFull = false) {
     lLbl.textContent = "FPGA Up";
   } else if (s.streaming) {
     lDot.classList.add("warn");
-    lLbl.textContent = "Sim / Local";
+    lLbl.textContent = "Streaming";
   } else {
     lLbl.textContent = "Idle";
   }
 
-  // Target & counters
   document.getElementById("kvBoard").textContent = `${s.board_host}:${s.board_port}`;
   document.getElementById("kvSeq").textContent   = Number(s.seq_no).toLocaleString();
   document.getElementById("kvRtt").textContent   =
@@ -707,25 +829,19 @@ function applyState(s, isFull = false) {
   }
 
   if (s.target_fps) {
-    const sel = document.getElementById("selFps");
-    if (document.activeElement !== sel && Number(sel.value) !== Math.round(s.target_fps)) {
-      sel.value = String(Math.round(s.target_fps));
+    const sl = document.getElementById("slFps");
+    const vl = document.getElementById("valFps");
+    if (sl && document.activeElement !== sl && Number(sl.value) !== Math.round(s.target_fps)) {
+      sl.value = String(Math.round(s.target_fps));
+      if (vl) vl.textContent = sl.value;
     }
   }
 
-  // FPS pill (show actual backend stream FPS when streaming)
   const fpsVal = s.streaming ? (s.fps || 0) : 0;
   document.getElementById("fpsPill").textContent = `${Number(fpsVal).toFixed(1)} FPS`;
 
-  // Results
   document.getElementById("resRange").textContent =
     s.fpga_range != null ? Number(s.fpga_range).toFixed(2) : "—";
-  document.getElementById("resSnr").previousElementSibling.textContent = "SNR (dB)";
-  document.getElementById("localRange").textContent =
-    s.local_range != null ? `${Number(s.local_range).toFixed(2)} m (simulation)` : "—";
-  document.getElementById("rangeStatus").textContent = s.fpga_range != null
-    ? (s.hardware_capture ? "Board capture" : "FPGA · synthetic IQ")
-    : (s.local_range != null ? "PC model only" : (s.board_connected ? "Noise only" : "Waiting for FPGA"));
   document.getElementById("resSnr").textContent =
     s.fpga_snr != null ? String(s.fpga_snr) : "—";
 
@@ -743,12 +859,10 @@ function applyState(s, isFull = false) {
   srcEl.style.color = s.fpga_source === "FPGA"  ? "var(--green)"
                     : s.fpga_source === "LOCAL" ? "var(--amber)" : "";
 
-  // Mini stats
   document.getElementById("statSent").textContent = Number(s.frames_sent).toLocaleString();
   document.getElementById("statOk").textContent   = Number(s.replies_ok).toLocaleString();
   document.getElementById("statTo").textContent   = Number(s.timeouts).toLocaleString();
 
-  // LED flashes
   if (s.led_times) {
     for (let i = 0; i < 4; i++) {
       if (s.led_times[i] && s.led_times[i] !== prevLedTimes[i]) {
@@ -758,13 +872,8 @@ function applyState(s, isFull = false) {
     }
   }
 
-  // PDW table
   renderPdw(s.pdw_rows || []);
-
-  // HW test result
   if (s.hw_test_result) renderHwResultBar(s.hw_test_result);
-
-  // Sync sliders/checkboxes
   if (s.params) syncSliders(s.params);
   if (s.continuous_send !== undefined)
     document.getElementById("opt_continuous").checked = s.continuous_send;
@@ -805,7 +914,7 @@ function renderPdw(rows) {
     return `<tr>
       <td>${r.id}</td>
       <td>${r.timestamp}</td>
-    <td>${r.freq_mhz == null ? "—" : Number(r.freq_mhz).toFixed(3)}</td>
+      <td>${r.freq_mhz == null ? "—" : Number(r.freq_mhz).toFixed(3)}</td>
       <td>${r.pw_ns}</td>
       <td>${r.pri_us}</td>
       <td>${Number(r.power_dbm).toFixed(1)}</td>
@@ -932,7 +1041,6 @@ function syncSliders(params) {
   lastParams = { ...params };
 }
 
-// Target IP / UDP Port form
 document.getElementById("inpBoardHost").addEventListener("input", () => { targetDirty = true; });
 document.getElementById("inpBoardPort").addEventListener("input", () => { targetDirty = true; });
 document.getElementById("targetForm").addEventListener("submit", async e => {
@@ -952,11 +1060,11 @@ document.getElementById("targetForm").addEventListener("submit", async e => {
   }
 });
 
-// Target FPS selector
-document.getElementById("selFps").addEventListener("change", async e => {
+document.getElementById("slFps")?.addEventListener("input", e => {
   const fps = parseInt(e.target.value, 10);
-  await apiPost("/api/settings", { target_fps: fps });
-  addLog(`Target rate set to ${fps} FPS`, "info");
+  const vl = document.getElementById("valFps");
+  if (vl) vl.textContent = String(fps);
+  postSettings({ target_fps: fps });
 });
 
 // ══════════════════════════════════════════════════════════
@@ -981,7 +1089,6 @@ async function fetchFrame() {
 }
 
 function animLoop(ts) {
-  // Fetch at full frame rate while streaming, or 4 Hz while idle
   if (appState.streaming) {
     fetchFrame();
   } else if (ts - lastIdleFetch > 250) {
@@ -990,8 +1097,6 @@ function animLoop(ts) {
   }
 
   if (needsRedraw && document.getElementById("tab-live").classList.contains("active")) {
-    // Re-measure on redraw so plots recover when the tab becomes visible,
-    // including browser zoom and late layout/font changes.
     resizeAllCanvases();
     renderAllPlots();
     needsRedraw = false;
@@ -1125,8 +1230,9 @@ document.addEventListener("keydown", e => {
 //  BOOT
 // ══════════════════════════════════════════════════════════
 (async function boot() {
-  // Wait one paint so CSS grid and the active tab have their final dimensions.
+  // Wait two frames so CSS grid and the active tab have their final dimensions.
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  booted = true;
   resizeAllCanvases();
   renderAllPlots();
   try {
