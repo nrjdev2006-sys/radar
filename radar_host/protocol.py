@@ -1,194 +1,162 @@
-"""Version 1 UDP message framing for the PC/FPGA control link.
-
-The protocol is deliberately small and board-independent. FPGA firmware must
-implement the same framing before this client can communicate with hardware.
+"""
+RDR1 UDP packet codec — encodes/decodes all message types,
+validates CRC-32, and provides a synchronous UDP client.
 """
 
-from __future__ import annotations
-
-from dataclasses import dataclass
-from enum import IntEnum
-import json
-import math
-import socket
 import struct
+import socket
 import zlib
-from typing import Iterable
+import time
+import logging
+import numpy as np
 
+log = logging.getLogger(__name__)
 
-MAGIC = b"RDR1"
-VERSION = 1
-HEADER = struct.Struct("!4sBBHII")
-CRC = struct.Struct("!I")
-MAX_DATAGRAM_SIZE = 1400
-MAX_PAYLOAD_SIZE = MAX_DATAGRAM_SIZE - HEADER.size - CRC.size
-IQ_PAIR = struct.Struct("!hh")
+MAGIC       = b"RDR1"
+VERSION     = 1
+HDR_SIZE    = 16   # magic(4) + ver(1) + type(1) + flags(2) + seq(4) + paylen(4)
+CRC_SIZE    = 4
 
-
-class MessageType(IntEnum):
-    HELLO = 1
-    CONFIGURE = 2
-    START = 3
-    STOP = 4
-    STATUS = 5
+class MsgType:
+    HELLO      = 1
+    CONFIGURE  = 2
+    START      = 3
+    STOP       = 4
+    STATUS     = 5
     IQ_SAMPLES = 16
-    ACK = 128
-    DETECTION = 129
-    ERROR = 255
+    ACK        = 128
+    DETECTION  = 129
+    ERROR      = 255
 
+def _crc32(data: bytes) -> int:
+    return zlib.crc32(data) & 0xFFFFFFFF
 
-class ProtocolError(ValueError):
-    """The datagram is invalid or does not match this protocol version."""
-
-
-@dataclass(frozen=True)
-class Message:
-    message_type: MessageType
-    sequence: int
-    payload: bytes = b""
-    flags: int = 0
-
-
-def encode_message(message: Message) -> bytes:
-    if not 0 <= message.sequence <= 0xFFFFFFFF:
-        raise ProtocolError("sequence must fit in an unsigned 32-bit integer")
-    if not 0 <= message.flags <= 0xFFFF:
-        raise ProtocolError("flags must fit in an unsigned 16-bit integer")
-    if not isinstance(message.payload, bytes):
-        raise ProtocolError("payload must be bytes")
-    if len(message.payload) > MAX_PAYLOAD_SIZE:
-        raise ProtocolError(f"payload exceeds {MAX_PAYLOAD_SIZE} bytes")
-    try:
-        message_type = MessageType(message.message_type)
-    except ValueError as exc:
-        raise ProtocolError("unknown message type") from exc
-
-    header = HEADER.pack(
-        MAGIC,
-        VERSION,
-        int(message_type),
-        message.flags,
-        message.sequence,
-        len(message.payload),
+def encode_frame(msg_type: int, seq: int, payload: bytes = b"") -> bytes:
+    hdr = struct.pack(
+        "!4sBBHII",
+        MAGIC, VERSION, msg_type, 0, seq, len(payload)
     )
-    body = header + message.payload
-    return body + CRC.pack(zlib.crc32(body) & 0xFFFFFFFF)
+    crc = struct.pack("!I", _crc32(hdr + payload))
+    return hdr + payload + crc
 
-
-def decode_message(datagram: bytes) -> Message:
-    if len(datagram) < HEADER.size + CRC.size:
-        raise ProtocolError("datagram is shorter than the protocol header")
-    if len(datagram) > MAX_DATAGRAM_SIZE:
-        raise ProtocolError("datagram exceeds the configured maximum size")
-
-    magic, version, message_type, flags, sequence, payload_length = HEADER.unpack_from(datagram)
+def decode_frame(data: bytes):
+    """Return (msg_type, seq, payload) or raise ValueError."""
+    if len(data) < HDR_SIZE + CRC_SIZE:
+        raise ValueError(f"Frame too short: {len(data)}")
+    magic, ver, msg_type, flags, seq, paylen = struct.unpack_from("!4sBBHII", data, 0)
     if magic != MAGIC:
-        raise ProtocolError("invalid protocol magic")
-    if version != VERSION:
-        raise ProtocolError(f"unsupported protocol version {version}")
-    expected_size = HEADER.size + payload_length + CRC.size
-    if expected_size != len(datagram):
-        raise ProtocolError("payload length does not match datagram size")
+        raise ValueError(f"Bad magic: {magic!r}")
+    if ver != VERSION:
+        raise ValueError(f"Bad version: {ver}")
+    total = HDR_SIZE + paylen + CRC_SIZE
+    if len(data) < total:
+        raise ValueError(f"Truncated: got {len(data)}, need {total}")
+    payload  = data[HDR_SIZE: HDR_SIZE + paylen]
+    got_crc, = struct.unpack_from("!I", data, HDR_SIZE + paylen)
+    exp_crc  = _crc32(data[:HDR_SIZE + paylen])
+    if got_crc != exp_crc:
+        raise ValueError(f"CRC mismatch: got {got_crc:#010x}, expected {exp_crc:#010x}")
+    return msg_type, seq, payload
 
-    body = datagram[:-CRC.size]
-    received_crc, = CRC.unpack_from(datagram, len(body))
-    if received_crc != (zlib.crc32(body) & 0xFFFFFFFF):
-        raise ProtocolError("CRC mismatch")
-    try:
-        kind = MessageType(message_type)
-    except ValueError as exc:
-        raise ProtocolError(f"unknown message type {message_type}") from exc
+def encode_iq(samples) -> bytes:
+    """
+    samples: list/array of complex, or list of (I, Q) tuples.
+    Returns signed int16 interleaved I,Q network-byte-order bytes.
+    """
+    if isinstance(samples, np.ndarray) and np.iscomplexobj(samples):
+        iq = np.empty((samples.size, 2), dtype=">i2")
+        iq[:, 0] = np.clip(samples.real * 32767.0, -32768, 32767).astype(np.int64)
+        iq[:, 1] = np.clip(samples.imag * 32767.0, -32768, 32767).astype(np.int64)
+        return iq.tobytes()
 
-    payload_start = HEADER.size
-    return Message(kind, sequence, datagram[payload_start:-CRC.size], flags)
+    out = []
+    for s in samples:
+        if isinstance(s, complex):
+            i_val = int(max(-32768, min(32767, s.real * 32767)))
+            q_val = int(max(-32768, min(32767, s.imag * 32767)))
+        else:
+            i_val, q_val = int(s[0]), int(s[1])
+        out.append(struct.pack("!hh", i_val, q_val))
+    return b"".join(out)
 
+def decode_iq(payload: bytes):
+    """Return list of complex from signed int16 I,Q pairs."""
+    n = len(payload) // 4
+    samples = []
+    for i in range(n):
+        iv, qv = struct.unpack_from("!hh", payload, i * 4)
+        samples.append(complex(iv / 32767.0, qv / 32767.0))
+    return samples
 
-def encode_json_payload(value: object) -> bytes:
-    try:
-        payload = json.dumps(value, separators=(",", ":"), sort_keys=True).encode("utf-8")
-    except (TypeError, ValueError) as exc:
-        raise ProtocolError("value cannot be encoded as JSON") from exc
-    if len(payload) > MAX_PAYLOAD_SIZE:
-        raise ProtocolError(f"JSON payload exceeds {MAX_PAYLOAD_SIZE} bytes")
-    return payload
-
-
-def decode_json_payload(payload: bytes) -> object:
-    try:
-        return json.loads(payload.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise ProtocolError("payload is not valid UTF-8 JSON") from exc
-
-
-def encode_iq_int16(samples: Iterable[complex]) -> bytes:
-    """Encode normalized complex samples as signed, network-order int16 IQ pairs."""
-
-    output = bytearray()
-    for sample in samples:
-        if not (math.isfinite(sample.real) and math.isfinite(sample.imag)):
-            raise ProtocolError("IQ samples must be finite")
-        if abs(sample.real) > 1.0 or abs(sample.imag) > 1.0:
-            raise ProtocolError("normalized IQ components must be in [-1, 1]")
-        i_value = max(-32768, min(32767, round(sample.real * 32767)))
-        q_value = max(-32768, min(32767, round(sample.imag * 32767)))
-        output.extend(IQ_PAIR.pack(i_value, q_value))
-    if len(output) > MAX_PAYLOAD_SIZE:
-        raise ProtocolError("IQ block is too large for one datagram; split it into chunks")
-    return bytes(output)
-
-
-def decode_iq_int16(payload: bytes) -> tuple[complex, ...]:
-    if len(payload) % IQ_PAIR.size:
-        raise ProtocolError("IQ payload length must be a multiple of four bytes")
-    if len(payload) > MAX_PAYLOAD_SIZE:
-        raise ProtocolError("IQ payload is too large")
-    return tuple(
-        complex(i_value / 32767.0, q_value / 32767.0)
-        for i_value, q_value in IQ_PAIR.iter_unpack(payload)
-    )
+def encode_configure(threshold: int, min_snr_q8: int,
+                     pw_samples: int, pri_samples: int,
+                     echo_delay_samples: int) -> bytes:
+    return struct.pack("!HHHHH", threshold, min_snr_q8,
+                       pw_samples, pri_samples, echo_delay_samples)
 
 
 class UDPClient:
-    """Synchronous request/reply client; one outstanding request at a time."""
+    """Synchronous single-request UDP client for the RDR1 protocol."""
 
-    def __init__(self, host: str, port: int, *, timeout_s: float = 1.0) -> None:
-        if not 1 <= port <= 65535:
-            raise ValueError("port must be between 1 and 65535")
-        if not math.isfinite(timeout_s) or timeout_s <= 0:
-            raise ValueError("timeout_s must be finite and positive")
+    def __init__(self, host: str, port: int, timeout: float = 1.0):
+        self.host    = host
+        self.port    = port
+        self.timeout = timeout
+        self._seq    = 0
+        self._sock   = None
+
+    def _get_sock(self):
+        if self._sock is None:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.settimeout(self.timeout)
+            self._sock = s
+        return self._sock
+
+    def close(self):
+        if self._sock:
+            self._sock.close()
+            self._sock = None
+
+    def _next_seq(self):
+        self._seq = (self._seq + 1) & 0xFFFFFFFF
+        return self._seq
+
+    def send_hello(self):
+        return self._roundtrip(MsgType.HELLO, b"")
+
+    def send_iq(self, samples):
+        payload = encode_iq(samples)
+        return self._roundtrip(MsgType.IQ_SAMPLES, payload)
+
+    def send_configure(self, threshold, min_snr_q8, pw, pri, echo_delay):
+        payload = encode_configure(threshold, min_snr_q8, pw, pri, echo_delay)
+        return self._roundtrip(MsgType.CONFIGURE, payload)
+
+    def send_status(self):
+        return self._roundtrip(MsgType.STATUS, b"")
+
+    def _roundtrip(self, msg_type: int, payload: bytes):
+        seq  = self._next_seq()
+        frame = encode_frame(msg_type, seq, payload)
+        sock  = self._get_sock()
+        t0    = time.monotonic()
         try:
-            self.remote = socket.gethostbyname(host), port
-        except OSError as exc:
-            raise OSError(f"could not resolve FPGA host {host!r}") from exc
-        self._socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self._socket.settimeout(timeout_s)
-        self._sequence = 0
-
-    def request(
-        self,
-        message_type: MessageType,
-        payload: bytes = b"",
-        *,
-        expected_types: tuple[MessageType, ...] | None = None,
-    ) -> Message:
-        sequence = self._sequence
-        self._sequence = (self._sequence + 1) & 0xFFFFFFFF
-        self._socket.sendto(encode_message(Message(message_type, sequence, payload)), self.remote)
-        datagram, source = self._socket.recvfrom(MAX_DATAGRAM_SIZE + 1)
-        if source != self.remote:
-            raise ProtocolError("reply came from an unexpected address")
-        response = decode_message(datagram)
-        if response.sequence != sequence:
-            raise ProtocolError("reply sequence does not match request")
-        if expected_types is not None and response.message_type not in expected_types:
-            raise ProtocolError(f"unexpected reply type {response.message_type.name}")
-        return response
-
-    def close(self) -> None:
-        self._socket.close()
-
-    def __enter__(self) -> "UDPClient":
-        return self
-
-    def __exit__(self, exc_type, exc_value, traceback) -> None:
-        self.close()
+            sock.sendto(frame, (self.host, self.port))
+            while True:
+                data, addr = sock.recvfrom(4096)
+                if addr[0] != self.host:
+                    continue
+                try:
+                    rtype, rseq, rpayload = decode_frame(data)
+                except ValueError:
+                    continue
+                if rseq != seq:
+                    continue
+                rtt = (time.monotonic() - t0) * 1000
+                return {"type": rtype, "seq": rseq,
+                        "payload": rpayload, "rtt_ms": rtt}
+        except socket.timeout:
+            return None
+        except Exception as e:
+            log.warning("UDP error: %s", e)
+            return None

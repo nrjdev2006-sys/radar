@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>RDR1 — IQ Stream &amp; FPGA Console</title>
+<link rel="stylesheet" href="/static/style.css"/>
+</head>
+<body>
+
+<div class="workspace">
+
+  <!-- ─── LEFT INSTRUMENT RAIL ─── -->
+  <aside class="sidebar">
+
+    <!-- View Switcher (compact icon-only) -->
+    <nav class="side-tabs" aria-label="Views">
+      <button class="nav-btn active" data-tab="live" title="Scope">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><polyline points="2,13 6,7 10,11 14,4 18,9"/></svg>
+      </button>
+      <button class="nav-btn" data-tab="hwtest" title="Hardware Test">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/></svg>
+      </button>
+      <button class="nav-btn" data-tab="params" title="Parameter Reference">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><line x1="3" y1="6" x2="17" y2="6"/><circle cx="7" cy="6" r="2" fill="currentColor"/><line x1="3" y1="14" x2="17" y2="14"/><circle cx="13" cy="14" r="2" fill="currentColor"/></svg>
+      </button>
+      <button class="nav-btn" data-tab="logs" title="Event Log">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="14" height="14" rx="1.5"/><line x1="6" y1="7.5" x2="14" y2="7.5"/><line x1="6" y1="10.5" x2="14" y2="10.5"/><line x1="6" y1="13.5" x2="10.5" y2="13.5"/></svg>
+      </button>
+      <button class="nav-btn theme-toggle" id="themeToggle" type="button" title="Switch to light mode" aria-label="Switch to light mode">☀</button>
+    </nav>
+
+    <!-- Stream Control -->
+    <div class="side-card">
+      <div class="card-head">
+        <span class="card-title">Stream Control</span>
+        <span class="fps-pill" id="fpsPill">0.0 FPS</span>
+      </div>
+      <div class="btn-row">
+        <button class="btn-start" id="btnStart">Start</button>
+        <button class="btn-stop"  id="btnStop">Stop</button>
+      </div>
+      <div class="rate-row">
+        <label for="selFps">Target Rate</label>
+        <select id="selFps" class="mono-select">
+          <option value="30">30 FPS</option>
+          <option value="60" selected>60 FPS</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- UDP Link & Port Config -->
+    <div class="side-card">
+      <div class="card-head">
+        <span class="card-title">UDP Target (RDR1)</span>
+        <span class="link-badge" id="fpgaBadge">
+          <span class="dot" id="linkDot"></span>
+          <span id="linkLabel">Idle</span>
+        </span>
+      </div>
+
+      <form class="target-form" id="targetForm">
+        <div class="field-row">
+          <label for="inpBoardHost">FPGA IP</label>
+          <input type="text" id="inpBoardHost" class="mono-input" value="192.168.1.10" spellcheck="false" autocomplete="off"/>
+        </div>
+        <div class="field-row">
+          <label for="inpBoardPort">UDP Port</label>
+          <div class="port-apply">
+            <input type="number" id="inpBoardPort" class="mono-input" min="1" max="65535" value="5005"/>
+            <button type="submit" class="btn-apply" id="btnApplyTarget">Set</button>
+          </div>
+        </div>
+      </form>
+
+      <div class="kv-grid">
+        <span class="kv-key">Host NIC</span><span class="kv-val">192.168.1.100</span>
+        <span class="kv-key">Active</span>  <span class="kv-val" id="kvBoard">192.168.1.10:5005</span>
+        <span class="kv-key">Seq No.</span> <span class="kv-val" id="kvSeq">0</span>
+        <span class="kv-key">RTT avg</span> <span class="kv-val" id="kvRtt">—</span>
+      </div>
+    </div>
+
+    <!-- Detection Results -->
+    <div class="side-card">
+      <div class="card-head">
+        <span class="card-title">Results</span>
+      </div>
+      <div class="result-grid">
+        <span class="res-key">Range (m)</span>
+        <span class="res-val val-green" id="resRange">—</span>
+
+        <span class="res-key">SNR (dB)</span>
+        <span class="res-val val-green" id="resSnr">—</span>
+
+        <span class="res-key">Detection</span>
+        <span class="res-val" id="resDetect">—</span>
+
+        <span class="res-key">Source</span>
+        <span class="res-val" id="resSource">—</span>
+        <span class="res-key">Local model range</span>
+        <span class="res-val" id="localRange">—</span>
+        <span class="res-key">Range confidence</span>
+        <span class="res-val" id="rangeStatus">Waiting</span>
+      </div>
+    </div>
+
+    <!-- Board LEDs -->
+    <div class="side-card">
+      <div class="card-head">
+        <span class="card-title">Board LEDs</span>
+      </div>
+      <div class="led-grid">
+        <span class="led-dot" id="led0"></span><span class="led-lbl">LED0 · TX Gate</span>  <span class="led-tag" id="lw0">TX</span>
+        <span class="led-dot" id="led1"></span><span class="led-lbl">LED1 · RX Pkt</span>   <span class="led-tag" id="lw1">RX</span>
+        <span class="led-dot" id="led2"></span><span class="led-lbl">LED2 · Detect</span>   <span class="led-tag" id="lw2">DT</span>
+        <span class="led-dot" id="led3"></span><span class="led-lbl">LED3 · Reply</span>    <span class="led-tag" id="lw3">AK</span>
+      </div>
+    </div>
+
+    <!-- Packet Counters -->
+    <div class="side-card stats-mini">
+      <div class="stat-row"><span>Frames Sent</span><span id="statSent">0</span></div>
+      <div class="stat-row"><span>Replies OK</span> <span id="statOk">0</span></div>
+      <div class="stat-row"><span>Timeouts</span>   <span id="statTo">0</span></div>
+    </div>
+
+  </aside>
+
+  <!-- ─── MAIN WORKSPACE ─── -->
+  <main class="main-content">
+
+    <!-- ── TAB: SCOPE / MONITOR ── -->
+    <div class="tab-panel active" id="tab-live">
+
+      <div class="plot-toolbar">
+        <label for="plotView">Live plot</label>
+        <select id="plotView" class="mono-select" aria-label="Choose live plot">
+          <option value="all">All plots</option>
+          <option value="range">Range profile</option>
+          <option value="radar">2D radar view</option>
+          <option value="waveform">I/Q waveform</option>
+          <option value="spectrum">Spectrum</option>
+          <option value="threshold">Threshold detector</option>
+          <option value="waterfall">Range-time waterfall</option>
+        </select>
+        <span class="plot-hint">Range display uses generated IQ and the 20 MHz sample model; it is not RF direction or a measured target.</span>
+      </div>
+      <div class="plots-grid">
+        <div class="plot-card" id="cardRadar">
+          <div class="plot-header"><span class="plot-tag">2D</span><span class="plot-title">Radar-style Range Display</span><span class="plot-readout" id="radarReadout">No echo detected</span></div>
+          <div class="canvas-wrap"><canvas id="plotRadar"></canvas></div>
+        </div>
+        <div class="plot-card" id="cardRangeProfile">
+          <div class="plot-header">
+            <span class="plot-tag">RNG</span>
+            <span class="plot-title">Synthetic Range Profile</span>
+            <span class="plot-readout" id="rangeReadout">Peak: —</span>
+          </div>
+          <div class="canvas-wrap"><canvas id="plotRange"></canvas></div>
+        </div>
+        <div class="plot-card" id="cardWaterfall">
+          <div class="plot-header">
+            <span class="plot-tag">WF</span>
+            <span class="plot-title">Range–Time Waterfall</span>
+            <span class="plot-readout" id="wfReadout">dB · 256 samples</span>
+          </div>
+          <div class="canvas-wrap"><canvas id="plotWaterfall"></canvas></div>
+        </div>
+
+        <div class="plot-card" id="cardSpectrum">
+          <div class="plot-header">
+            <span class="plot-tag">FFT</span>
+          <span class="plot-title">IQ Spectrum (synthetic baseband)</span>
+            <span class="plot-readout" id="specReadout">Fs = 20.00 MHz</span>
+          </div>
+          <div class="canvas-wrap"><canvas id="plotSpectrum"></canvas></div>
+        </div>
+
+        <div class="plot-card" id="cardWaveform">
+          <div class="plot-header">
+            <span class="plot-tag">IQ</span>
+            <span class="plot-title">I / Q Waveform</span>
+            <span class="plot-legend">
+              <span class="leg-i">I</span>
+              <span class="leg-q">Q</span>
+            </span>
+            <span class="plot-readout" id="waveReadout">256 samples</span>
+          </div>
+          <div class="canvas-wrap"><canvas id="plotWaveform"></canvas></div>
+        </div>
+
+        <div class="plot-card" id="cardThreshold">
+          <div class="plot-header">
+            <span class="plot-tag">DET</span>
+            <span class="plot-title">Threshold (|IQ|²)</span>
+            <span class="plot-legend">
+              <span class="leg-mag">|IQ|²</span>
+              <span class="leg-thr">Thr</span>
+              <span class="leg-det">Hit</span>
+            </span>
+            <span class="plot-readout" id="thrReadout">Mag²</span>
+          </div>
+          <div class="canvas-wrap"><canvas id="plotThreshold"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Bottom 50/50 split: Parameters (left, scrollable) + Detection Events (right) -->
+      <div class="bottom-split">
+
+      <!-- Parameters & Controls -->
+      <div class="params-bar">
+        <div class="params-bar-header">
+          <span class="plot-title">Signal Parameters (IQ Generator &amp; TX)</span>
+        </div>
+        <div class="params-body">
+          <div class="sliders-col">
+            <div class="slider-row" id="sr_echo_delay">
+              <label for="sl_echo_delay">Echo Delay (samples)</label>
+              <input type="range" id="sl_echo_delay" min="4" max="200" step="1" value="40"/>
+              <input type="number" id="nv_echo_delay" class="num-val" min="4" max="200" value="40"/>
+            </div>
+            <div class="slider-row" id="sr_echo_amp">
+              <label for="sl_echo_amp">Echo Amplitude</label>
+              <input type="range" id="sl_echo_amp" min="0.05" max="1.0" step="0.01" value="0.42"/>
+              <input type="number" id="nv_echo_amp" class="num-val" min="0.05" max="1.0" step="0.01" value="0.42"/>
+            </div>
+            <div class="slider-row" id="sr_noise_std">
+              <label for="sl_noise_std">Noise Std. (σ)</label>
+              <input type="range" id="sl_noise_std" min="0.01" max="0.8" step="0.01" value="0.10"/>
+              <input type="number" id="nv_noise_std" class="num-val" min="0.01" max="0.8" step="0.01" value="0.10"/>
+            </div>
+            <div class="slider-row" id="sr_pulse_width">
+              <label for="sl_pulse_width">Pulse Width (samples)</label>
+              <input type="range" id="sl_pulse_width" min="1" max="32" step="1" value="4"/>
+              <input type="number" id="nv_pulse_width" class="num-val" min="1" max="32" value="4"/>
+            </div>
+            <div class="slider-row" id="sr_pri">
+              <label for="sl_pri">PRI (samples)</label>
+              <input type="range" id="sl_pri" min="16" max="256" step="1" value="128"/>
+              <input type="number" id="nv_pri" class="num-val" min="16" max="256" value="128"/>
+            </div>
+            <div class="slider-row" id="sr_threshold">
+              <label for="sl_threshold">Threshold</label>
+              <input type="range" id="sl_threshold" min="0.01" max="0.99" step="0.01" value="0.12"/>
+              <input type="number" id="nv_threshold" class="num-val" min="0.01" max="0.99" step="0.01" value="0.12"/>
+            </div>
+            <div class="slider-row" id="sr_min_snr_db">
+              <label for="sl_min_snr_db">Min SNR (dB)</label>
+              <input type="range" id="sl_min_snr_db" min="0.5" max="20" step="0.5" value="2.0"/>
+              <input type="number" id="nv_min_snr_db" class="num-val" min="0.5" max="20" step="0.5" value="2.0"/>
+            </div>
+          </div>
+
+          <div class="options-col">
+            <div class="opts-title">Options</div>
+            <label class="opt-row">
+              <input type="checkbox" id="opt_enable_echo" checked/>
+              <span class="checkmark"></span>
+              Enable Echo (Target)
+            </label>
+            <label class="opt-row">
+              <input type="checkbox" id="opt_add_clutter"/>
+              <span class="checkmark"></span>
+              Add Clutter
+            </label>
+            <label class="opt-row">
+              <input type="checkbox" id="opt_continuous" checked/>
+              <span class="checkmark"></span>
+              Continuous UDP Send
+            </label>
+            <label class="opt-row">
+              <input type="checkbox" id="opt_live_plots" checked/>
+              <span class="checkmark"></span>
+              Update Plots
+            </label>
+          </div>
+        </div>
+
+        <div class="action-row">
+          <button class="action-btn secondary" id="btnHello">Send HELLO</button>
+          <button class="action-btn primary" id="btnSendIq">Send IQ Frame</button>
+          <button class="action-btn secondary" id="btnConfigure">Configure Board</button>
+          <button class="action-btn secondary" id="btnHwTest">Run Hardware Test</button>
+        </div>
+
+        <div class="hw-result-bar" id="hwResultBar" style="display:none">
+          <span id="hwResultIcon">PASS</span>
+          <span id="hwResultText">Hardware Test: —</span>
+          <span class="hw-sep">|</span>
+          <span id="hwResultRange"></span>
+          <span class="hw-sep">|</span>
+          <span id="hwResultLatency"></span>
+          <span class="hw-sep">|</span>
+          <span id="hwResultSnr"></span>
+        </div>
+      </div>
+
+      <!-- PDW table -->
+      <div class="pdw-card" id="pdwCard">
+        <div class="plot-header">
+          <span class="plot-tag">PDW</span>
+          <span class="plot-title">Detection Events</span>
+          <span class="plot-badge" id="pdwCount">0 events</span>
+          <button class="icon-mini-btn" id="btnPdwFullscreen" title="Fullscreen Detection Events">⛶</button>
+          <button class="icon-mini-btn" id="btnLogFloat" title="Open Floating Event Log">Log</button>
+        </div>
+        <div class="pdw-scroll">
+          <table class="pdw-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Timestamp</th>
+        <th>Freq (MHz · FPGA reply if supplied)</th>
+                <th>PW (ns)</th>
+                <th>PRI (µs)</th>
+                <th>Power (dBm)</th>
+                <th>Source</th>
+              </tr>
+            </thead>
+            <tbody id="pdwBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      </div><!-- /bottom-split -->
+
+    </div><!-- /tab-live -->
+
+    <!-- ── TAB: PARAMETERS REFERENCE ── -->
+    <div class="tab-panel" id="tab-params">
+      <div class="info-card">
+        <h2>Parameter Reference</h2>
+        <table class="ref-table">
+          <thead><tr><th>Parameter</th><th>Default</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td>Echo Delay</td><td>40 samples</td><td>Sample index of the echo return. At 20 MHz, 40 samples = 2 µs → 299.792 m range.</td></tr>
+            <tr><td>Echo Amplitude</td><td>0.42</td><td>Normalised complex amplitude of the synthetic echo pulse.</td></tr>
+            <tr><td>Noise Std (σ)</td><td>0.10</td><td>Gaussian noise standard deviation. Increasing this raises the noise floor in the spectrum.</td></tr>
+            <tr><td>Pulse Width</td><td>4 samples</td><td>Width of the TX reference and echo pulses (IQ domain). 4 samples @ 20 MHz = 200 ns.</td></tr>
+            <tr><td>PRI</td><td>128 samples</td><td>Pulse Repetition Interval in samples. 128 @ 20 MHz = 6.4 µs, PRF ≈ 156 kHz.</td></tr>
+            <tr><td>Threshold</td><td>0.12</td><td>Normalised amplitude threshold for the detection algorithm (compared to |IQ|²).</td></tr>
+            <tr><td>Min SNR (dB)</td><td>2.0 dB</td><td>Minimum signal-to-noise ratio for a detection to be classified as valid.</td></tr>
+          </tbody>
+        </table>
+        <h2 style="margin-top:20px">Range Formula</h2>
+        <div class="formula-box">
+          <code>delay_s = echo_delay / 20,000,000</code><br/>
+          <code>range_m = 299,792,458 × delay_s / 2</code><br/>
+          <code>Example: delay=40 → 2 µs → <strong>299.792 m</strong></code>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── TAB: HARDWARE TEST ── -->
+    <div class="tab-panel" id="tab-hwtest">
+      <div class="info-card">
+        <h2>Hardware Test</h2>
+        <p class="info-desc">Sends HELLO followed by a known synthetic IQ frame (256 samples, TX reference at 0, echo at sample 40) and validates the FPGA reply.</p>
+        <div class="hw-panel">
+          <button class="action-btn primary big" id="btnHwTest2">Run Hardware Test</button>
+          <button class="action-btn secondary" id="btnFpgaStatus">Get Board Status</button>
+        </div>
+        <div class="hw-result-detail" id="hwDetail">
+          <div class="hw-metric"><span class="hm-label">Result</span><span class="hm-val" id="hv_pass">—</span></div>
+          <div class="hw-metric"><span class="hm-label">Range (m)</span><span class="hm-val val-green" id="hv_range">—</span></div>
+          <div class="hw-metric"><span class="hm-label">Echo Sample</span><span class="hm-val" id="hv_es">—</span></div>
+          <div class="hw-metric"><span class="hm-label">Latency (ms)</span><span class="hm-val" id="hv_lat">—</span></div>
+          <div class="hw-metric"><span class="hm-label">SNR (dB)</span><span class="hm-val val-green" id="hv_snr">—</span></div>
+        </div>
+        <div id="fpgaStatusBox" class="status-box" style="display:none">
+          <pre id="fpgaStatusPre"></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── TAB: LOGS ── -->
+    <div class="tab-panel" id="tab-logs">
+      <div class="info-card full-h">
+        <div class="log-head">
+          <h2>Event Log</h2>
+          <button class="action-btn secondary small" id="btnClearLog">Clear</button>
+        </div>
+        <div id="logBox" class="log-box"></div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Floating Big Log Modal -->
+<div class="float-modal" id="logFloatModal" aria-hidden="true">
+  <div class="float-modal-box">
+    <div class="float-modal-head">
+      <span class="plot-tag">LOG</span>
+      <span class="plot-title">Event Log (Live)</span>
+      <button class="action-btn secondary small" id="btnClearFloatLog">Clear</button>
+      <button class="icon-mini-btn" id="btnCloseLogFloat" title="Close">✕</button>
+    </div>
+    <div id="logFloatBox" class="log-box float-log-box"></div>
+  </div>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
