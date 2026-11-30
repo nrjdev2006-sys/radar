@@ -8,6 +8,46 @@ const NUM_SAMPLES = 256;
 const WF_DEPTH    = 100;
 const LED_FLASH   = 180;
 
+// Top-level canvas registry to avoid any TDZ or ordering issues
+const CANVAS_IDS = ["plotWaterfall", "plotSpectrum", "plotWaveform", "plotThreshold", "plotRange", "plotRadar"];
+const canvases = {};
+const hoverState = {
+  plotWaterfall: null,
+  plotSpectrum:  null,
+  plotWaveform:  null,
+  plotThreshold: null,
+  plotRange:     null,
+  plotRadar:     null,
+};
+
+let needsRedraw = true;
+let booted = false;
+
+function setupCanvas(id) {
+  const el = document.getElementById(id);
+  if (!el) return null;
+  const parent = el.parentElement;
+  const rect = parent ? parent.getBoundingClientRect() : el.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(200, Math.floor(rect.width || 200));
+  const h = Math.max(140, Math.floor(rect.height || 140));
+  if (el.width !== Math.floor(w * dpr) || el.height !== Math.floor(h * dpr)) {
+    el.width = Math.floor(w * dpr);
+    el.height = Math.floor(h * dpr);
+  }
+  const ctx = el.getContext("2d");
+  if (ctx) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  canvases[id] = { el, ctx, w, h };
+  return canvases[id];
+}
+
+function resizeAllCanvases() {
+  CANVAS_IDS.forEach(setupCanvas);
+  needsRedraw = true;
+}
+
 const savedTheme = localStorage.getItem("radar-theme") || "dark";
 document.documentElement.dataset.theme = savedTheme;
 const themeToggle = document.getElementById("themeToggle");
@@ -51,8 +91,6 @@ function updatePlotColors() {
   );
 }
 
-let booted = false;
-
 function updateThemeButton() {
   const light = document.documentElement.dataset.theme === "light";
   if (themeToggle) {
@@ -61,7 +99,7 @@ function updateThemeButton() {
     themeToggle.setAttribute("aria-label", themeToggle.title);
   }
   updatePlotColors();
-  if (booted) {
+  if (booted && typeof renderAllPlots === "function") {
     resizeAllCanvases();
     renderAllPlots();
   }
@@ -76,14 +114,19 @@ themeToggle?.addEventListener("click", () => {
 });
 
 const plotResizeObserver = new ResizeObserver(() => {
-  resizeAllCanvases();
-  // A resize often means the browser has just made a previously hidden panel
-  // visible. Redraw after its new canvas dimensions have been applied.
-  requestAnimationFrame(() => renderAllPlots());
+  if (booted && typeof renderAllPlots === "function") {
+    resizeAllCanvases();
+    requestAnimationFrame(() => renderAllPlots());
+  }
 });
 window.addEventListener("DOMContentLoaded", () =>
   document.querySelectorAll(".canvas-wrap").forEach(el => plotResizeObserver.observe(el))
 );
+window.addEventListener("resize", () => {
+  if (booted) {
+    resizeAllCanvases();
+  }
+});
 
 // ── State ────────────────────────────────────────────────────
 let appState = {
@@ -121,7 +164,6 @@ let ledTimers    = [null, null, null, null];
 let prevLedTimes = [0, 0, 0, 0];
 let targetDirty  = false;
 let fetchBusy    = false;
-let needsRedraw  = true;
 let lastFrameId  = -1;
 const logLines   = [];
 
@@ -222,41 +264,7 @@ wfOffscreen.height = WF_DEPTH;
 const wfOffCtx = wfOffscreen.getContext("2d");
 const wfImgData = wfOffCtx.createImageData(NUM_SAMPLES, WF_DEPTH);
 
-const canvases = {};
-const hoverState = {
-  plotWaterfall: null,
-  plotSpectrum:  null,
-  plotWaveform:  null,
-  plotThreshold: null,
-  plotRange:     null,
-  plotRadar:     null,
-};
-
-function setupCanvas(id) {
-  const el = document.getElementById(id);
-  if (!el) return null;
-  const rect = el.parentElement.getBoundingClientRect();
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const w = Math.max(200, Math.floor(rect.width));
-  const h = Math.max(140, Math.floor(rect.height));
-  if (el.width !== Math.floor(w * dpr) || el.height !== Math.floor(h * dpr)) {
-    el.width = Math.floor(w * dpr);
-    el.height = Math.floor(h * dpr);
-  }
-  const ctx = el.getContext("2d");
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  canvases[id] = { el, ctx, w, h };
-  return canvases[id];
-}
-
-function resizeAllCanvases() {
-  ["plotWaterfall", "plotSpectrum", "plotWaveform", "plotThreshold", "plotRange", "plotRadar"].forEach(setupCanvas);
-  needsRedraw = true;
-}
-
-window.addEventListener("resize", resizeAllCanvases);
-
-["plotWaterfall", "plotSpectrum", "plotWaveform", "plotThreshold", "plotRange", "plotRadar"].forEach(id => {
+CANVAS_IDS.forEach(id => {
   const el = document.getElementById(id);
   if (!el) return;
   el.addEventListener("mousemove", e => {
